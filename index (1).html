@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ईंट हिसाब</title>
+<meta name="claude:search" content="A brick count and wage register for a kiln supervisor. Record daily bricks and cash advances per worker, hear names read aloud, and settle the week on Saturday with round-off. Light, soft terracotta look, mobile first.">
+<style>
+:root{color-scheme:light;--bg:#fdfbf9;--card:#fff;--ink:#334155;--mute:#64748b;--line:#f0e4df;--sum:#fdeee8;--acc:#b8533a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0 auto;max-width:520px;padding:12px 12px 100px}
+h1,h2,h3{margin:4px 0}h1{font-size:1.4rem}
+button,input,select{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:600}button:active{transform:scale(.95)}
+.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.card,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.card.open{border:2px solid var(--acc)}
+.sum{background:var(--sum);color:var(--ink);border:1px solid #f3cfc3;border-radius:18px;padding:16px;margin:10px 0}
+button,.card{transition:transform .15s,background-color .2s,border-color .2s}
+.card{border-radius:18px}.sum h2{color:var(--acc)}
+.card.open{background:#fffaf8}
+.card.open>.row~.row{animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+progress{height:10px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.sum h2{font-size:2rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.grow{flex:1;min-width:0}small{color:var(--mute)}
+.on{outline:3px solid var(--acc)}
+#toast{position:fixed;bottom:0;left:12px;right:12px;max-width:500px;margin:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+#toast .sum{display:flex;justify-content:space-between;align-items:center;gap:8px}
+progress{width:100%;accent-color:var(--acc)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:92%;max-width:400px}
+dialog input{width:100%;margin-top:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-top:8px}
+.cal button{padding:2px 0;border-radius:8px;min-width:0;font-size:.75rem;line-height:1.5}
+#kd{padding:10px;width:96%}
+</style>
+</head>
+<body>
+<div class="row"><h1 class="grow">ईंट हिसाब</h1><button data-a="backup">बैकअप</button></div>
+<small id="st">लोड हो रहा है… (इंटरनेट ज़रूरी)</small>
+<div class="row"><button id="login" class="p" hidden>Google से लॉगिन करें</button></div>
+<div class="row"><button data-a="tab" data-v="day" class="grow">रोज़ की एंट्री</button><button data-a="tab" data-v="week" class="grow">शनिवार हिसाब</button></div>
+<details><summary>🔊 आवाज़ सेटिंग</summary>
+<div class="row">
+<button data-a="test" class="p">आवाज़ चालू करें / जाँचें</button>
+<select id="mode"><option value="name">सिर्फ़ नाम</option><option value="full">नाम + हिसाब</option></select>
+<select id="speed"><option value="0.8">0.8x</option><option value="1">1.0x</option><option value="1.15">1.15x</option></select>
+<label><input type="checkbox" id="mute"> आवाज़ बंद</label>
+<label><input type="checkbox" id="auto"> अपने-आप बोलें</label>
+</div></details>
+<div class="row"><input id="q" class="grow" placeholder="नाम खोजें"><button data-a="vsearch" aria-label="बोलकर खोजें">🎤</button><button data-a="edit" class="p">+ मज़दूर</button></div>
+<div class="row"><button data-a="cal" class="grow">📅 कुल ईंट कैलेंडर</button></div>
+<div id="app"></div>
+<dialog id="kd"></dialog>
+<div id="toast" aria-live="polite"></div>
+<dialog id="wd">
+<input id="wn" placeholder="नाम"><div class="row"><button data-a="vname">🎤 नाम बोलें</button></div>
+<input id="wp" type="tel" placeholder="फ़ोन नंबर (ज़रूरी नहीं)">
+<input id="wr" type="number" min="1" placeholder="1000 ईंट का रेट">
+<div class="row"><button data-a="save" class="p">सेव करें</button><button data-a="close">बंद करें</button></div>
+<p id="err"></p>
+</dialog>
+<dialog id="bd">
+<div class="row"><button data-a="json">पूरा बैकअप</button><button data-a="csv">एक्सेल फ़ाइल</button></div>
+<p>बैकअप फ़ाइल से डेटा वापस लाएँ:</p><input type="file" id="file" accept=".json">
+<div class="row"><button data-a="clear">सारी एंट्री साफ़ करें</button><button data-a="reset">नमूना डेटा वापस लाएँ</button><button data-a="close">बंद करें</button></div>
+</dialog>
+<dialog id="cd"><p id="ctext"></p><div class="row"><button id="yes" class="p">हाँ</button><button data-a="close">नहीं</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s), KEY='eentHisab';
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const sunday=s=>shift(s,-new Date(s+'T12:00').getDay());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
+let timer, undo=null;
+function toast(text,canUndo){
+  $('#toast').innerHTML=`<div class="sum"><span>${esc(text)}</span>${canUndo?'<button data-a="undo">वापस लें</button>':''}</div>`;
+  clearTimeout(timer);timer=setTimeout(()=>{$('#toast').innerHTML='';undo=null},4000);
+}
+function ask(text,yes){$('#ctext').textContent=text;$('#yes').onclick=()=>{$('#cd').close();yes();render()};$('#cd').showModal()}
+function seed(){
+  const w=[['Chandrika','चन्द्रिका',2545],['Ramnajar','रामनजर',2390],['Rajendar','राजेन्दर',2480],['Lalji','लालजी',2235],['Surendar','सुरेन्दर',2345]];
+  const day={};w.forEach((x,i)=>day['w'+i]={b:x[2],k:0});
+  return {workers:w.map((x,i)=>({id:'w'+i,name:x[0],hi:x[1],phone:'',rate:550})),days:{[sunday(iso(new Date()))]:day},paid:{},set:{mode:'name',speed:'1',mute:false,auto:false,round:'f100'}};
+}
+let S, canSave=true;
+try{const raw=localStorage.getItem(KEY);S=raw?JSON.parse(raw):seed()}catch(e){S=seed();canSave=false}
+let today=iso(new Date()), date=today, tab='day', open='';
+function save(){
+  try{if(!canSave)throw 0;localStorage.setItem(KEY,JSON.stringify(S));push();return true}
+  catch(e){push();toast('फ़ोन में सेव नहीं हुआ! बैकअप लें।');return false}
+}
+const ent=(d,id)=>(S.days[d]||{})[id]||{b:0,k:0};
+const week=()=>[0,1,2,3,4,5,6].map(i=>shift(sunday(date),i));
+const ROUND={f100:['नीचे 100',n=>Math.floor(n/100)*100],n10:['पास का 10',n=>Math.round(n/10)*10],n50:['पास का 50',n=>Math.round(n/50)*50],n100:['पास का 100',n=>Math.round(n/100)*100],x:['पूरा सही',n=>n]};
+function calc(w,t=tab){
+  let b=0,k=0;
+  (t=='day'?[date]:week()).forEach(d=>{const e=ent(d,w.id);b+=e.b;k+=e.k});
+  const p=t=='day'?b:ROUND[S.set.round][1](b), g=p*w.rate/1000;
+  return {b,p,k,g,net:g-k};
+}
+const isPaid=w=>(S.paid[sunday(date)]||{})[w.id]===calc(w,'week').net;
+const slip=w=>{const c=calc(w,'week');return `${w.name} (${week()[0]} से ${week()[6]})\nईंट: ${c.b}, भुगतान ईंट: ${c.p}, बाकी: ${c.b-c.p}\nरेट: ${rs(w.rate)}/1000\nमज़दूरी: ${rs(c.g)}, खर्चा: ${rs(c.k)}\nदेना है: ${rs(c.net)}`};
+function wa(text,phone=''){
+  let p=phone.replace(/\D/g,'');if(p.length==10)p='91'+p;
+  const a=document.createElement('a');a.href=`https://wa.me/${p}?text=${encodeURIComponent(text)}`;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();
+}
+function render(){
+  const q=$('#q').value.toLowerCase(), day=tab=='day';
+  const T={b:0,p:0,g:0,k:0,net:0};
+  S.workers.forEach(w=>{const c=calc(w);for(const x in T)T[x]+=c[x]});
+  document.querySelectorAll('[data-a=tab]').forEach(b=>b.classList.toggle('p',b.dataset.v==tab));
+  let h=`<div class="row"><button data-a="move" data-v="-1">पिछला</button><b class="grow" style="text-align:center">${day?date:week()[0]+' से '+week()[6]}</b><button data-a="today">आज</button><button data-a="move" data-v="1">अगला</button></div>
+<div class="sum"><h2>${T.b.toLocaleString('en-IN')} ईंट</h2>मज़दूरी ${rs(T.g)}, खर्चा ${rs(T.k)}<h3>देना है ${rs(T.net)}</h3>${day?'':`भुगतान ईंट ${T.p}, बाकी ${T.b-T.p}`}</div>`;
+  if(!day){const n=S.workers.filter(isPaid).length;
+    h+=`<div class="row">${Object.entries(ROUND).map(([k,v])=>`<button data-a="round" data-v="${k}" class="${S.set.round==k?'p':''}">${v[0]}</button>`).join('')}</div><p>${n}/${S.workers.length} को भुगतान हुआ</p><progress value="${n}" max="${S.workers.length||1}"></progress><button data-a="all">WhatsApp: पूरा हफ़्ता</button>`}
+  S.workers.filter(w=>(w.name+' '+(w.hi||'')).toLowerCase().includes(q)).forEach(w=>{
+    const c=calc(w), id=`data-id="${esc(w.id)}"`;
+    h+=`<div class="card ${day&&open==w.id?'open':''}"><div class="row"><div class="grow" data-a="open" ${id} role="button" tabindex="0"><b>${esc(w.hi||w.name)}</b><br><small>${c.b} ईंट, ${rs(w.rate)}/1000, देना ${rs(c.net)}</small></div><button data-a="cal" ${id} aria-label="कैलेंडर">📅</button><button data-a="speak" ${id} aria-label="नाम सुनें">🔊</button><button data-a="edit" ${id} aria-label="बदलें">✎</button></div>`;
+    if(day&&open==w.id)h+=`<div class="row">${[100,500,1000,-100].map(n=>`<button class="grow" data-a="add" data-v="${n}" ${id}>${n>0?'+':''}${n}</button>`).join('')}</div>
+<div class="row"><input id="cnt" type="number" min="0" class="grow" placeholder="आज की कुल ईंट" value="${c.b||''}"><button data-a="vcount" aria-label="गिनती बोलें">🎤</button><button class="p" data-a="set" ${id}>लिखें</button></div>
+<div class="row"><input id="kh" type="number" min="0" class="grow" placeholder="नया खर्चा ₹ (कुल ${c.k})"><button data-a="khar" ${id}>जोड़ें</button></div>`;
+    if(!day)h+=`<p>बनी ${c.b}, भुगतान ${c.p}, बाकी ${c.b-c.p}<br>मज़दूरी ${rs(c.g)}, खर्चा ${rs(c.k)}, <b>देना ${rs(c.net)}</b></p><div class="row"><button class="${isPaid(w)?'p':''}" data-a="pay" ${id}>${isPaid(w)?'✓ भुगतान हुआ':'भुगतान करें'}</button><button data-a="share" ${id}>WhatsApp</button></div>`;
+    h+='</div>';
+  });
+  $('#app').innerHTML=h;
+}
+function speak(w,btn){
+  const c=calc(w), name=w.hi||w.name;
+  say(S.set.mode=='name'?name:`${name}, ${c.b} ईंट, देना ${Math.round(c.net)} रुपये`,btn);
+}
+let said=0;
+function say(text,btn){
+  if(S.set.mute)return toast('आवाज़ बंद है');
+  const sy=window.speechSynthesis;
+  if(!sy)return toast('इस ब्राउज़र में आवाज़ नहीं है। Chrome में खोलें।');
+  const v=sy.getVoices(), voice=v.find(x=>x.lang=='hi-IN')||v.find(x=>x.lang=='en-IN');
+  const u=new SpeechSynthesisUtterance(text), n=++said;let started=false;
+  if(voice)u.voice=voice;u.lang=voice?voice.lang:'hi-IN';u.rate=+S.set.speed;
+  u.onstart=()=>{started=true;if(btn)btn.classList.add('on')};u.onend=u.onerror=()=>btn&&btn.classList.remove('on');
+  if(sy.speaking||sy.pending)sy.cancel();
+  sy.resume();sy.speak(u);
+  setTimeout(()=>{if(!started&&n==said)toast('आवाज़ नहीं आई? मीडिया वॉल्यूम बढ़ाएँ।')},2500);
+}
+let cal={id:'',month:''};
+function dayTotal(d){return (cal.id?[cal.id]:S.workers.map(w=>w.id)).reduce((s,i)=>s+ent(d,i).b,0)}
+function calName(){const w=S.workers.find(x=>x.id==cal.id);return w?w.hi||w.name:'सभी मज़दूर'}
+function monthTotal(){return Object.keys(S.days).filter(d=>d.startsWith(cal.month)).reduce((s,d)=>s+dayTotal(d),0)}
+function drawCal(){
+  const [y,m]=cal.month.split('-').map(Number), first=new Date(y,m-1,1).getDay(), last=new Date(y,m,0).getDate();
+  let cells=['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat(first);
+  for(let i=1;i<=last;i++){const d=cal.month+'-'+String(i).padStart(2,'0'), b=dayTotal(d);cells+=`<button data-a="cday" data-v="${d}" class="${b?'p':''}">${i}<br>${b||'-'}</button>`}
+  const all=Object.keys(S.days).reduce((s,d)=>s+dayTotal(d),0);
+  $('#kd').innerHTML=`<h3>${esc(calName())}</h3><div class="row"><button data-a="cmonth" data-v="-1">पिछला</button><b class="grow" style="text-align:center">${String(m).padStart(2,'0')}/${y}</b><button data-a="cmonth" data-v="1">अगला</button></div><div class="cal">${cells}</div><p><b>इस महीने: ${monthTotal().toLocaleString('en-IN')} ईंट</b><br>अब तक कुल: ${all.toLocaleString('en-IN')} ईंट</p><p id="cinfo">तारीख दबाएँ, गिनती सुनाई देगी।</p><div class="row"><button data-a="ctotal">🔊 कुल सुनें</button><button data-a="close">बंद करें</button></div>`;
+}
+function listen(done){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition, no=()=>toast('माइक नहीं चला। कीबोर्ड वाला माइक इस्तेमाल करें।');
+  if(!R)return no();
+  try{const r=new R();r.lang='hi-IN';r.onresult=e=>done(e.results[0][0].transcript.replace(/[।.]$/,''));r.onerror=no;r.start()}catch(e){no()}
+}
+function num(t){
+  const W={ek:1,'एक':1,one:1,do:2,'दो':2,two:2,teen:3,'तीन':3,three:3,char:4,'चार':4,four:4,paanch:5,'पांच':5,'पाँच':5,five:5,che:6,'छह':6,six:6,saat:7,'सात':7,seven:7,aath:8,'आठ':8,eight:8,nau:9,'नौ':9,nine:9,das:10,'दस':10,ten:10,bees:20,'बीस':20,twenty:20,pachas:50,'पचास':50,fifty:50,dedh:1.5,'डेढ़':1.5,dhai:2.5,'ढाई':2.5};
+  let total=0,cur=0;
+  t=t.toLowerCase().replace(/,/g,'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
+  for(const x of t.trim().split(/\s+/)){
+    if(!isNaN(x))cur+=+x;else if(x in W)cur+=W[x];
+    else if(['sau','सौ','hundred'].includes(x))cur=(cur||1)*100;
+    else if(['hazar','hazaar','हजार','हज़ार','thousand'].includes(x)){total+=(cur||1)*1000;cur=0}
+    else if(!['eent','ईंट'].includes(x))return null;
+  }
+  return total+cur;
+}
+function change(w,key,val){
+  const d=date, old={...ent(d,w.id)};
+  (S.days[d]=S.days[d]||{})[w.id]={...old,[key]:val};
+  undo=()=>{(S.days[d]=S.days[d]||{})[w.id]=old;save();render()};
+  const ok=save();render();
+  if(ok)toast(`${w.hi||w.name}: सेव हो गया`,true);
+  if(S.set.auto)speak(w);
+}
+let downloads=null;
+if(window.claude)claude.use('downloads').then(d=>downloads=d);
+async function download(filename,data){
+  try{
+    if(downloads)await downloads.save({filename,data});
+    else if(window.claude)return toast('डाउनलोड अभी तैयार नहीं, दोबारा दबाएँ');
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}
+  }catch(e){toast('फ़ाइल सेव नहीं हुई')}
+}
+function csv(){
+  const cell=x=>'"'+String(x).replace(/^[=+@]|^-(?=\D)/,"'$&").replace(/"/g,'""')+'"';
+  const rows=[['रोज़ की एंट्री'],['तारीख','नाम','ईंट','खर्चा']];
+  Object.keys(S.days).sort().forEach(d=>S.workers.forEach(w=>{const e=ent(d,w.id);if(e.b||e.k)rows.push([d,w.name,e.b,e.k])}));
+  rows.push([],['शनिवार हिसाब',week()[0],week()[6]],['नाम','बनी ईंट','भुगतान ईंट','बाकी','रेट','मज़दूरी','खर्चा','देना','स्थिति']);
+  S.workers.forEach(w=>{const c=calc(w,'week');rows.push([w.name,c.b,c.p,c.b-c.p,w.rate,c.g,c.k,c.net,isPaid(w)?'भुगतान हुआ':'बाकी'])});
+  download('eent_hisab.csv','\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\n'));
+}
+let editId;
+document.onclick=e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const {a,v,id}=el.dataset, w=S.workers.find(x=>x.id==id);
+  if(a=='close')return el.closest('dialog').close();
+  if(sync=='wait'&&['add','set','khar','save','pay','round','clear','reset','test','undo','edit'].includes(a))return toast('पहले Google से लॉगिन करें और डेटा आने दें');
+  if(a=='test'){S.set.mute=false;$('#mute').checked=false;save();return say('आवाज़ चालू है',el)}
+  if(a=='cal'){cal={id:id||'',month:date.slice(0,7)};drawCal();return $('#kd').showModal()}
+  if(a=='cmonth'){const [y,m]=cal.month.split('-').map(Number);cal.month=iso(new Date(y,m-1+ +v,1)).slice(0,7);return drawCal()}
+  if(a=='cday'){const t=`${v}: ${dayTotal(v)} ईंट`;$('#cinfo').textContent=t;return say(`${calName()}, ${+v.slice(8)} तारीख, ${dayTotal(v)} ईंट`,el)}
+  if(a=='ctotal')return say(`${calName()}, इस महीने कुल ${monthTotal()} ईंट`,el);
+  if(a=='tab')tab=v;
+  if(a=='move')date=shift(date,v*(tab=='day'?1:7));
+  if(a=='today')date=iso(new Date());
+  if(a=='open')open=open==id?'':id;
+  if(a=='round'){S.set.round=v;save()}
+  if(a=='speak')return speak(w,el);
+  if(a=='add')return change(w,'b',Math.max(0,ent(date,id).b+ +v));
+  if(a=='set'){const n=$('#cnt').value;if(n!==''&&+n>=0)change(w,'b',Math.floor(+n));return}
+  if(a=='khar'){const n=+$('#kh').value;if(n>0)change(w,'k',ent(date,id).k+n);return}
+  if(a=='vcount')return listen(t=>{const n=num(t);if(n===null)toast('सुना: '+t+'। गिनती टाइप करें।');else $('#cnt').value=n});
+  if(a=='vsearch')return listen(t=>{$('#q').value=t;render()});
+  if(a=='vname')return listen(t=>$('#wn').value=t);
+  if(a=='undo'){if(undo)undo();undo=null;$('#toast').innerHTML='';return}
+  if(a=='pay'){const p=S.paid[sunday(date)]=S.paid[sunday(date)]||{};if(isPaid(w))delete p[id];else p[id]=calc(w,'week').net;save()}
+  if(a=='share')return wa(slip(w),w.phone);
+  if(a=='all')return wa(S.workers.map(slip).join('\n\n'));
+  if(a=='edit'){editId=id;$('#err').textContent='';$('#wn').value=w?w.name:'';$('#wp').value=w?w.phone:'';$('#wr').value=w?w.rate:550;return $('#wd').showModal()}
+  if(a=='save'){
+    const name=$('#wn').value.trim(), rate=+$('#wr').value;
+    if(!name||!(rate>0))return $('#err').textContent='नाम और सही रेट भरें।';
+    const x=S.workers.find(x=>x.id==editId), data={name,rate,phone:$('#wp').value.trim()};
+    if(x){if(x.name!=name)x.hi='';Object.assign(x,data)}else S.workers.push({id:'w'+Date.now(),hi:'',...data});
+    save();$('#wd').close();
+  }
+  if(a=='backup')return $('#bd').showModal();
+  if(a=='json')return download('eent_backup_'+iso(new Date())+'.json',JSON.stringify(S));
+  if(a=='csv')return csv();
+  if(a=='clear')return ask('सभी ईंट, खर्चा और भुगतान रिकॉर्ड मिट जाएँगे। मज़दूर रहेंगे।',()=>{S.days={};S.paid={};save();$('#bd').close()});
+  if(a=='reset')return ask('सारा डेटा मिटकर नमूना वापस आएगा। पक्का?',()=>{S=seed();canSave=true;save();$('#bd').close()});
+  render();
+};
+document.addEventListener('click',e=>{if(e.target.closest('button,[data-a=open]')&&navigator.vibrate)navigator.vibrate(12)},true);
+document.onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('[data-a=open]'))e.target.click()};
+document.onvisibilitychange=()=>{const n=iso(new Date());if(!document.hidden&&n!=today){if(date==today)date=n;today=n;render()}};
+$('#q').oninput=render;
+$('#file').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(d.workers)||!d.days||!d.paid||!d.set||!d.workers.every(w=>/^w\d+$/.test(w.id)&&typeof w.name=='string'&&typeof w.phone=='string'&&w.rate>0)||!ROUND[d.set.round])throw 0;
+    Object.values(d.days).forEach(day=>Object.values(day).forEach(x=>{x.b=+x.b||0;x.k=+x.k||0}));
+    $('#bd').close();ask('पुराना डेटा बदल दें?',()=>{S=d;canSave=true;save()});
+  }catch(x){$('#bd').close();toast('गलत बैकअप फ़ाइल।')}
+  e.target.value='';
+};
+['mode','speed','mute','auto'].forEach(k=>{const el=$('#'+k),p=el.type=='checkbox'?'checked':'value';el[p]=S.set[k];el.onchange=()=>{S.set[k]=el[p];save()}});
+let sync='wait', col=null, remote={}, busy=false, latest=null, first=true;
+const status=t=>$('#st').textContent=t;
+const stable=x=>JSON.stringify(x,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+function parts(){
+  const o={meta:{workers:S.workers,paid:S.paid,set:S.set}};
+  for(const d in S.days){const m='m'+d.slice(0,7);(o[m]=o[m]||{days:{}}).days[d]=S.days[d]}
+  return o;
+}
+async function push(){
+  if(sync!='cloud'||busy)return;
+  busy=true;status('ऑनलाइन सेव हो रहा है…');
+  try{
+    for(;;){
+      const o=parts(), k=Object.keys({...remote,...o}).find(k=>(o[k]?stable(o[k]):'')!==(remote[k]||''));
+      if(!k)break;
+      if(o[k]){const t=stable(o[k]);await col.doc(k).set(JSON.parse(t));remote[k]=t}
+      else{await col.doc(k).delete();delete remote[k]}
+    }
+    busy=false;if(latest)apply(latest);
+  }catch(e){busy=false;status('ऑनलाइन सेव नहीं हुआ। इंटरनेट जाँचें, ऐप दोबारा न बंद करें।');setTimeout(push,5000)}
+}
+function apply(snap){
+  if(snap.metadata&&snap.metadata.fromCache)return;
+  if(busy){latest=snap;return}
+  latest=null;
+  const got={};snap.docs.forEach(d=>got[d.id]=d.data());
+  const wasFirst=first;first=false;sync='cloud';
+  if(!got.meta){
+    status('ऑनलाइन सेव चालू है');
+    if(wasFirst&&localStorage.getItem(KEY))push();
+    return;
+  }
+  if(wasFirst&&localStorage.getItem(KEY)&&!localStorage.getItem(KEY+'_synced'))localStorage.setItem(KEY+'_old',localStorage.getItem(KEY));
+  remote={};for(const k in got)remote[k]=stable(got[k]);
+  const next=JSON.parse(stable(got.meta));next.days={};
+  for(const k in got)if(k!='meta')Object.assign(next.days,JSON.parse(stable(got[k].days)));
+  const changed=stable(next)!==stable(S);
+  S=next;canSave=true;
+  try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEY+'_synced','1')}catch(e){}
+  status('ऑनलाइन सेव है ✓');
+  if(changed){['mode','speed'].forEach(k=>$('#'+k).value=S.set[k]);['mute','auto'].forEach(k=>$('#'+k).checked=S.set[k]);render()}
+}
+async function connect(){
+  status('ऑनलाइन डेटा आ रहा है…');
+  const local=()=>{sync='local';status('डेटा सिर्फ़ इसी फ़ोन में सेव है (ऑनलाइन सेव बंद)')};
+  try{
+    const db=await claude.use('db'), user=await claude.use('user');
+    if(!db||!user)return local();
+    col=db.collection('data/users/'+await user.id());
+    col.onSnapshot(apply,()=>{sync='wait';status('ऑनलाइन डेटा नहीं खुला। पेज दोबारा खोलें।')});
+  }catch(e){status('ऑनलाइन डेटा नहीं खुला। पेज दोबारा खोलें।')}
+}
+if(window.claude)connect();
+if(window.speechSynthesis)speechSynthesis.getVoices();
+render();
+if(!canSave)toast('सेव डेटा नहीं खुला। नए बदलाव सेव नहीं होंगे।');
+</script>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/10.12.2/';
+const [A,U,F]=await Promise.all(['app','auth','firestore'].map(n=>import(V+'firebase-'+n+'.js')));
+const app=A.initializeApp({apiKey:"AIzaSyAyg1RmPTOORoCao4agSK7eJWktavXlvjM",authDomain:"eent-hisab.firebaseapp.com",projectId:"eent-hisab",storageBucket:"eent-hisab.firebasestorage.app",messagingSenderId:"90496825605",appId:"1:90496825605:web:e179564015b79c30b8df6c"});
+const auth=U.getAuth(app), db=F.initializeFirestore(app,{localCache:F.persistentLocalCache()});
+const fail=e=>status('ऑनलाइन सेव में दिक्कत: '+(e.code||e.message));
+const login=document.querySelector('#login');
+login.onclick=()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()).catch(e=>status('लॉगिन नहीं हुआ: '+e.code));
+let stop;
+U.onAuthStateChanged(auth,user=>{
+  login.hidden=!!user;if(stop)stop();
+  sync='wait';first=true;remote={};latest=null;
+  if(!user)return status('डेटा सेव करने के लिए लॉगिन करें');
+  status('ऑनलाइन डेटा आ रहा है…');
+  const ref=k=>F.doc(db,'users',user.uid,'data',k);
+  const sent=()=>{F.waitForPendingWrites(db).then(()=>status('ऑनलाइन सेव है ✓'))};
+  col={doc:k=>({
+    set:async v=>{F.setDoc(ref(k),v).catch(fail);sent()},
+    delete:async()=>{F.deleteDoc(ref(k)).catch(fail);sent()}})};
+  stop=F.onSnapshot(F.collection(db,'users',user.uid,'data'),{includeMetadataChanges:true},apply,fail);
+});
+</script>
+</body>
+</html>
