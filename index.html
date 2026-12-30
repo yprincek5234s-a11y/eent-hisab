@@ -334,5 +334,76 @@ U.onAuthStateChanged(auth,user=>{
   stop=F.onSnapshot(F.collection(db,'users',user.uid,'data'),{includeMetadataChanges:true},apply,fail);
 });
 </script>
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;display:flex;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+nav button{flex:1;padding:4px;font-size:.85rem}
+body{padding-bottom:150px}
+#toast{bottom:76px}
+[hidden]{display:none!important}
+body[data-tab=day] .card [data-a=cal],body[data-tab=day] .card [data-a=edit]{display:none}
+</style>
+<script>
+const searchRow=$('#q').parentElement, calRow=$('[data-a=cal]').parentElement;
+const more=document.createElement('div'), audio=$('details'), backupBtn=$('[data-a=backup]');
+$('[data-a=tab]').parentElement.remove();
+backupBtn.textContent='💾 बैकअप और डेटा';backupBtn.style.width='100%';
+audio.open=true;more.append(audio,backupBtn);$('#app').before(more);
+const nav=document.createElement('nav');
+nav.innerHTML=[['day','🏠 होम'],['workers','👷 मज़दूर'],['week','💰 हिसाब'],['more','⚙️ सेटिंग']].map(([v,t])=>`<button data-a="tab" data-v="${v}">${t}</button>`).join('');
+document.body.append(nav);
+const oldRender=render;
+render=function(){
+  document.body.dataset.tab=tab;
+  searchRow.hidden=calRow.hidden=tab!='workers';
+  more.hidden=tab!='more';$('#app').hidden=tab=='more';
+  if(tab!='workers')$('#q').value='';
+  if(tab=='workers'){
+    const q=$('#q').value.toLowerCase();
+    $('#app').innerHTML=`<h3>कुल मज़दूर: ${S.workers.length}</h3>`+S.workers.filter(w=>(w.name+' '+(w.hi||'')).toLowerCase().includes(q)).map(w=>{
+      const id=`data-id="${esc(w.id)}"`;
+      return `<div class="card"><div class="row"><div class="grow"><b>${esc(w.hi||w.name)}</b><br><small>${rs(w.rate)}/1000 ${esc(w.phone)}</small></div><button data-a="cal" ${id}>📅</button><button data-a="speak" ${id}>🔊</button><button data-a="edit" ${id}>✎</button></div></div>`}).join('');
+  }else if(tab!='more')oldRender();
+  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.v==tab));
+};
+$('#q').oninput=()=>render();
+render();
+</script>
+<style>
+:root{--bg:#f2f0fa;--line:#e7e5f3;--acc:#6b6bd1;--sum:#fff;--ink:#23213a}
+.p{background:linear-gradient(90deg,#7f6fd8,#5379c4)}
+button{border-radius:999px}
+.sum{border-color:var(--line)}.sum h2{color:var(--ink)}
+.card.open{background:#fbfaff}
+.card,.sum,details,.box{box-shadow:0 3px 12px #4b3f8a12}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;margin:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tiles .box{margin:0;padding:10px}.tiles b{display:block;font-size:1.2rem}
+.chart{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.chart button{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:140px;min-width:0;padding:4px 0;border:0;border-radius:12px;background:none;font-size:.65rem;font-weight:400}
+.chart i{width:10px;height:10px;border-radius:50%;background:#9fdcc8}
+.chart .sel{background:#f1effc}.chart .sel i{background:var(--acc)}
+.av{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;border:3px solid #b9b3ee;background:#f4f2fd;font-weight:700}
+</style>
+<script>
+const menuRender=render;
+const sumDay=d=>S.workers.reduce((s,w)=>s+ent(d,w.id).b,0);
+render=function(){
+  menuRender();
+  document.querySelectorAll('#app .card>.row:first-child').forEach(row=>{
+    const av=document.createElement('span');av.className='av';
+    av.textContent=[...row.querySelector('b').textContent][0]||'';row.prepend(av);
+  });
+  if(tab!='day'&&tab!='week')return;
+  const days=week(), totals=days.map(sumDay), max=Math.max(...totals,1);
+  const month=Object.keys(S.days).filter(d=>d.startsWith(date.slice(0,7))).reduce((s,d)=>s+sumDay(d),0);
+  const tiles=[['काम पर',S.workers.filter(w=>ent(date,w.id).b>0).length],['हफ़्ता',totals.reduce((a,b)=>a+b,0)],['महीना',month]];
+  const names=['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
+  $('#app .sum').insertAdjacentHTML('afterend',
+    `<div class="tiles">${tiles.map(([t,n])=>`<div class="box"><small>${t}</small><b>${n.toLocaleString('en-IN')}</b></div>`).join('')}</div>
+    <div class="box"><b>हफ़्ते की ईंट</b><div class="chart">${days.map((d,i)=>`<button data-d="${d}" class="${d==date?'sel':''}">${totals[i]||''}${'<i></i>'.repeat(totals[i]?Math.max(1,Math.round(totals[i]/max*6)):0)}<span>${names[i]}</span></button>`).join('')}</div></div>`);
+};
+$('#app').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){date=b.dataset.d;tab='day';render()}});
+render();
+</script>
 </body>
 </html>
